@@ -1,4 +1,5 @@
 const User = require('../model/user.model.js');
+const { hideEmail } = require('../config/demo.js');
 
 // Get all users (admin) - optional filter: /api/users?role=teacher
 const getUsers = async (req, res, next) => {
@@ -9,6 +10,7 @@ const getUsers = async (req, res, next) => {
         }
 
         const users = await User.find(filter).select('-password -refreshToken').sort('-createdAt');
+        users.forEach((user) => hideEmail(user, req.user));
         res.json({ success: true, count: users.length, users: users });
     } catch (error) {
         next(error);

@@ -1,6 +1,7 @@
 const Attempt = require('../model/attempt.model.js');
 const Exam = require('../model/exam.model.js');
 const Question = require('../model/question.model.js');
+const { hideEmail } = require('../config/demo.js');
 
 // 30 seconds extra after the timer ends (for slow internet)
 const GRACE_TIME = 30 * 1000;
@@ -32,6 +33,16 @@ const sortByOrder = (questions, order) => {
 // the time when the exam ends for this attempt
 const getEndTime = (attempt, exam) => {
     return new Date(attempt.startedAt.getTime() + exam.duration * 60 * 1000);
+}
+
+// short result sent after submitting
+const getSummary = (attempt) => {
+    return {
+        attemptId: attempt._id,
+        score: attempt.score,
+        totalMarks: attempt.totalMarks,
+        passed: attempt.passed
+    };
 }
 
 // Start exam (student)
@@ -88,8 +99,14 @@ const submitExam = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Attempt not found' });
         }
 
+        // already submitted: send the saved result again and change nothing
+        // (happens when the first reply got lost because of bad internet and the student retries)
         if (attempt.status === 'submitted') {
-            return res.status(400).json({ success: false, message: 'This exam is already submitted' });
+            return res.json({
+                success: true,
+                message: 'This exam is already submitted',
+                result: getSummary(attempt)
+            });
         }
 
         const exam = await Exam.findById(attempt.exam);
@@ -143,12 +160,7 @@ const submitExam = async (req, res, next) => {
         res.json({
             success: true,
             message: message,
-            result: {
-                attemptId: attempt._id,
-                score: attempt.score,
-                totalMarks: attempt.totalMarks,
-                passed: attempt.passed
-            }
+            result: getSummary(attempt)
         });
     } catch (error) {
         next(error);
@@ -220,7 +232,7 @@ const getAttemptResult = async (req, res, next) => {
             result: {
                 attemptId: attempt._id,
                 exam: attempt.exam,
-                student: attempt.student,
+                student: hideEmail(attempt.student, req.user),
                 score: attempt.score,
                 totalMarks: attempt.totalMarks,
                 passed: attempt.passed,
@@ -250,6 +262,7 @@ const getExamAttempts = async (req, res, next) => {
             .populate('student', 'name email')
             .select('-answers -questionOrder')
             .sort('-score');
+        attempts.forEach((attempt) => hideEmail(attempt.student, req.user));
 
         res.json({
             success: true,

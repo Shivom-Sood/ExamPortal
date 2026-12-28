@@ -1,11 +1,12 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../model/user.model.js');
+const { isDemoAccount } = require('../config/demo.js');
 
 // short-life token sent with every request
 const createAccessToken = (user) => {
     return jwt.sign(
-        { id: user._id, role: user.role },
+        { id: user._id, role: user.role, isDemo: isDemoAccount(user.email) },
         process.env.JWT_ACCESS_SECRET,
         { expiresIn: process.env.ACCESS_TOKEN_EXPIRY }
     );
@@ -26,7 +27,7 @@ const register = async (req, res, next) => {
         const { name, email, password } = req.body || {};
 
         // check length here because after hashing the password is always long
-        if (!password || password.length < 6) {
+        if (typeof password !== 'string' || password.length < 6) {
             return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
         }
 
@@ -57,6 +58,9 @@ const login = async (req, res, next) => {
         if (!email || !password) {
             return res.status(400).json({ success: false, message: 'Email and password are required' });
         }
+        if (typeof email !== 'string' || typeof password !== 'string') {
+            return res.status(400).json({ success: false, message: 'Email and password must be text' });
+        }
 
         const user = await User.findOne({ email: email.toLowerCase() });
         if (!user) {
@@ -80,7 +84,7 @@ const login = async (req, res, next) => {
             success: true,
             accessToken: accessToken,
             refreshToken: refreshToken,
-            user: { id: user._id, name: user.name, email: user.email, role: user.role }
+            user: { id: user._id, name: user.name, email: user.email, role: user.role, isDemo: isDemoAccount(user.email) }
         });
     } catch (error) {
         next(error);
@@ -117,7 +121,9 @@ const logout = async (req, res, next) => {
     try {
         const { refreshToken } = req.body || {};
 
-        if (!refreshToken) {
+        // must be text: an object like { "$ne": null } would run as a database query
+        // and log out somebody else (NoSQL injection)
+        if (typeof refreshToken !== 'string' || !refreshToken) {
             return res.status(400).json({ success: false, message: 'Refresh token is required' });
         }
 

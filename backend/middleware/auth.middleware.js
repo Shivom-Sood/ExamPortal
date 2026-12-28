@@ -13,7 +13,13 @@ const verifyToken = (req, res, next) => {
     try {
         // throws an error if fake or expired (error middleware sends 401)
         const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
-        req.user = decoded; // { id, role } - now every controller knows who is logged in
+        req.user = decoded; // { id, role, isDemo } - now every controller knows who is logged in
+
+        // the demo admin password is public, so that account can only look, not change
+        if (decoded.isDemo && decoded.role === 'admin' && req.method !== 'GET') {
+            return res.status(403).json({ success: false, message: 'The demo admin is view only' });
+        }
+
         next();
     } catch (error) {
         next(error);
