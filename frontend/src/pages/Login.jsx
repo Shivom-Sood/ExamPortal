@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 // demo accounts from seed.js (password for all: 123456)
 const demoAccounts = [
-    { label: 'Admin', email: 'admin@examportal.com' },
+    { label: 'Admin (view only)', email: 'admin@examportal.com' },
     { label: 'Teacher', email: 'priya@examportal.com' },
     { label: 'Student', email: 'aman@examportal.com' }
 ];

@@ -74,6 +74,10 @@ const ManageUsers = () => {
                 </select>
             </div>
 
+            {user.isDemo && (
+                <p className="muted">You are using the demo admin: you can look around, but not change anything. Emails are hidden.</p>
+            )}
+
             {error && <div className="error">{error}</div>}
             {success && <div className="success-msg">{success}</div>}
 
@@ -101,7 +105,7 @@ const ManageUsers = () => {
                                         <td>
                                             <select
                                                 value={u.role}
-                                                disabled={isMe}
+                                                disabled={isMe || user.isDemo}
                                                 onChange={(e) => handleRoleChange(u, e.target.value)}
                                                 style={{ width: 'auto' }}
                                             >
@@ -112,7 +116,7 @@ const ManageUsers = () => {
                                         </td>
                                         <td>{new Date(u.createdAt).toLocaleDateString()}</td>
                                         <td>
-                                            <button className="danger" disabled={isMe} onClick={() => handleDelete(u)}>
+                                            <button className="danger" disabled={isMe || user.isDemo} onClick={() => handleDelete(u)}>
                                                 Delete
                                             </button>
                                         </td>

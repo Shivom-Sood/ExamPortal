@@ -9,6 +9,11 @@ const formatTime = (seconds) => {
     return min + ':' + (sec < 10 ? '0' + sec : sec);
 }
 
+// if the automatic submit fails, try again every 5 seconds,
+// but only during the 30 seconds of extra time the server allows
+const RETRY_EVERY = 5;
+const GRACE_SECONDS = 30;
+
 const TakeExam = () => {
     const { examId } = useParams();
     const navigate = useNavigate();
@@ -19,12 +24,14 @@ const TakeExam = () => {
     const [endsAt, setEndsAt] = useState(null);
     const [secondsLeft, setSecondsLeft] = useState(0);
     const [answers, setAnswers] = useState({});
-    const [error, setError] = useState('');
+    const [error, setError] = useState('');             // exam could not start
+    const [submitError, setSubmitError] = useState(''); // submit failed, answers are still here
     const [submitting, setSubmitting] = useState(false);
 
     // useRef: values that do not need a re-render
     const hasStarted = useRef(false);
-    const hasSubmitted = useRef(false);
+    const isSubmitting = useRef(false);
+    const lastAutoSubmit = useRef(0);
     const answersRef = useRef({});
     const attemptIdRef = useRef('');
 
@@ -61,11 +68,12 @@ const TakeExam = () => {
 
     // 2. submit answers (button, or automatically when time is over)
     const submitExam = async () => {
-        if (hasSubmitted.current) {
+        if (isSubmitting.current) {
             return;
         }
-        hasSubmitted.current = true;
+        isSubmitting.current = true;
         setSubmitting(true);
+        setSubmitError('');
 
         // change { questionId: option } into [{ question, selectedOption }]
         const answerList = [];
@@ -78,8 +86,10 @@ const TakeExam = () => {
             localStorage.removeItem('answers_' + attemptIdRef.current);
             navigate('/student/result/' + attemptIdRef.current);
         } catch (err) {
-            setError(err.message);
+            // stay on the exam page and allow another try
+            setSubmitError(err.message);
             setSubmitting(false);
+            isSubmitting.current = false;
         }
     }
 
@@ -92,9 +102,15 @@ const TakeExam = () => {
         const updateTimer = () => {
             const left = Math.floor((new Date(endsAt).getTime() - Date.now()) / 1000);
             if (left <= 0) {
+                // time over -> auto submit, and retry if it fails
                 setSecondsLeft(0);
-                clearInterval(timer);
-                submitExam(); // time over -> auto submit
+                const now = Date.now();
+                const isFirstTry = lastAutoSubmit.current === 0;
+                const canRetry = left > -GRACE_SECONDS && now - lastAutoSubmit.current >= RETRY_EVERY * 1000;
+                if (isFirstTry || canRetry) {
+                    lastAutoSubmit.current = now;
+                    submitExam();
+                }
             } else {
                 setSecondsLeft(left);
             }
@@ -169,6 +185,12 @@ const TakeExam = () => {
                     ))}
                 </div>
             ))}
+
+            {submitError && (
+                <div className="error">
+                    Could not submit: {submitError}. Your answers are saved, please press Submit again.
+                </div>
+            )}
 
             <button className="success" onClick={handleSubmitClick} disabled={submitting || !attemptId}>
                 {submitting ? 'Submitting...' : 'Submit Exam'}

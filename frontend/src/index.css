@@ -110,11 +110,6 @@ button:hover {
     opacity: 0.9;
 }
 
-button:disabled {
-    background: #999;
-    cursor: not-allowed;
-}
-
 button.secondary {
     background: #6b7280;
 }
@@ -125,6 +120,15 @@ button.danger {
 
 button.success {
     background: #16a34a;
+}
+
+/* keep this after the colours above, so every disabled button looks grey */
+button.secondary:disabled,
+button.danger:disabled,
+button.success:disabled,
+button:disabled {
+    background: #999;
+    cursor: not-allowed;
 }
 
 /* ---------- messages ---------- */
