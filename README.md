@@ -20,7 +20,7 @@ All passwords are **`123456`**.
 
 | Role | Email |
 |---|---|
-| Admin | admin@examportal.com |
+| Admin (view only) | admin@examportal.com |
 | Teacher | priya@examportal.com, rahul@examportal.com |
 | Student | aman@examportal.com, neha@examportal.com, rohan@examportal.com, simran@examportal.com |
 
@@ -52,7 +52,10 @@ All passwords are **`123456`**.
 - Marks are calculated on the server (a fake score sent by the frontend is ignored)
 - Time limit is checked on the server (+30 seconds grace), late answers are not accepted
 - An exam cannot be edited or deleted after a student has attempted it
-- A question cannot be deleted while an exam uses it
+- A question cannot be deleted while an exam uses it, or edited after a student has started an exam with it
+- If submitting fails (bad internet), the student can retry; the first submitted result is always kept
+- Login is blocked for 15 minutes after 10 wrong passwords (per account and IP address)
+- The public demo admin is view only, and demo accounts cannot see real email addresses
 
 ## 🛠 Tech Stack
 
@@ -61,7 +64,8 @@ All passwords are **`123456`**.
 | Frontend | React (Vite), React Router, Context API, plain CSS, `fetch` |
 | Backend | Node.js, Express 5, MVC structure |
 | Database | MongoDB Atlas, Mongoose |
-| Auth | bcrypt, jsonwebtoken (access + refresh tokens) |
+| Auth | bcrypt, jsonwebtoken (access + refresh tokens), express-rate-limit |
+| Testing | Node.js test runner, Supertest, mongodb-memory-server-core |
 | Deployment | Vercel (frontend), Render (backend), MongoDB Atlas (database) |
 
 ## ✅ Capstone Requirements
@@ -167,7 +171,7 @@ Protected routes need the header `Authorization: Bearer <accessToken>`.
 | POST | `/api/questions` | Teacher | Add question |
 | GET | `/api/questions?subject=&search=&page=&limit=` | Teacher | List own questions |
 | GET | `/api/questions/:id` | Teacher | One question |
-| PUT | `/api/questions/:id` | Teacher | Update question |
+| PUT | `/api/questions/:id` | Teacher | Update question (blocked after an attempt) |
 | DELETE | `/api/questions/:id` | Teacher | Delete (blocked if used in an exam) |
 
 **Exams**
@@ -200,13 +204,15 @@ Protected routes need the header `Authorization: Bearer <accessToken>`.
 ```
 ExamPortal/
 ├── backend/
-│   ├── config/db.js
+│   ├── config/          db.js, demo.js (demo account limits)
 │   ├── controller/      auth, user, question, exam, attempt, report
-│   ├── middleware/      auth (verifyToken + roles), error handler
+│   ├── middleware/      auth (verifyToken + roles), login limit, error handler
 │   ├── model/           user, question, exam, attempt
 │   ├── routes/
+│   ├── test/            automated API tests
 │   ├── seed.js          demo data
-│   └── server.js
+│   ├── app.js           Express app
+│   └── server.js        connects to MongoDB and starts the app
 ├── frontend/
 │   └── src/
 │       ├── api.js       all API calls (auto token refresh)
@@ -241,6 +247,15 @@ npm install
 cp .env.example .env
 npm run dev              # http://localhost:5173
 ```
+
+## 🧪 Tests
+
+```bash
+cd backend
+npm test
+```
+
+The tests use a temporary in-memory MongoDB, so they never touch your real data. The first run downloads MongoDB, so it can take a few minutes.
 
 ## ⚙️ Environment Variables
 
